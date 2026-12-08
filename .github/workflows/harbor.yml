@@ -1,0 +1,92 @@
+# Fork-only: build the production images and push them to the homelab Harbor.
+# Upstream publishes no images (it builds from source with
+# docker-compose.prod.yml), so this fork builds the same two Dockerfile
+# targets and publishes them for the Kubernetes deployment.
+#
+# Images (both from the same commit, so deploy them with the same tag):
+#   docker.thecameraeye.ca/inhouse/whoisooo/php    php-fpm app + worker
+#   docker.thecameraeye.ca/inhouse/whoisooo/nginx  nginx serving public/ and proxying to php-fpm
+#
+# Tags: sha-<short> on every build, latest on main, <x.y.z> and <x.y> on a
+# v* tag (tags synced from upstream, e.g. v0.4.0).
+#
+# Needs repository secrets HARBOR_USERNAME and HARBOR_PASSWORD (a Harbor robot
+# account with push to the inhouse project). Optional repository variable
+# HARBOR_REGISTRY overrides the registry host.
+
+name: Publish images to Harbor
+
+on:
+    push:
+        branches:
+            - main
+        tags:
+            - 'v*'
+    workflow_dispatch:
+
+concurrency:
+    group: harbor-${{ github.ref }}
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+
+env:
+    REGISTRY: ${{ vars.HARBOR_REGISTRY || 'docker.thecameraeye.ca' }}
+    IMAGE_PREFIX: inhouse/whoisooo
+
+jobs:
+    build:
+        name: Build ${{ matrix.component }}
+        # Never run in the upstream repository if this file is ever proposed there.
+        if: github.repository != 'igornast/who-is-out-of-office'
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: true
+            matrix:
+                include:
+                    - component: php
+                      dockerfile: docker/php/Dockerfile
+                    - component: nginx
+                      dockerfile: docker/nginx/Dockerfile
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Set up Docker Buildx
+              uses: docker/setup-buildx-action@v3
+
+            - name: Log in to Harbor
+              uses: docker/login-action@v3
+              with:
+                  registry: ${{ env.REGISTRY }}
+                  username: ${{ secrets.HARBOR_USERNAME }}
+                  password: ${{ secrets.HARBOR_PASSWORD }}
+
+            - name: Image metadata
+              id: meta
+              uses: docker/metadata-action@v5
+              with:
+                  images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.component }}
+                  tags: |
+                      type=sha,prefix=sha-
+                      type=raw,value=latest,enable={{is_default_branch}}
+                      type=semver,pattern={{version}}
+                      type=semver,pattern={{major}}.{{minor}}
+                  labels: |
+                      org.opencontainers.image.title=whoisooo-${{ matrix.component }}
+                      org.opencontainers.image.licenses=AGPL-3.0
+
+            - name: Build and push
+              uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  file: ${{ matrix.dockerfile }}
+                  target: prod
+                  platforms: linux/amd64
+                  push: true
+                  tags: ${{ steps.meta.outputs.tags }}
+                  labels: ${{ steps.meta.outputs.labels }}
+                  cache-from: type=gha,scope=${{ matrix.component }}
+                  cache-to: type=gha,mode=max,scope=${{ matrix.component }}
