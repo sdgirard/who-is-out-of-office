@@ -10,7 +10,7 @@
 # Tags: sha-<short> on every build, latest on main, <x.y.z> and <x.y> on a
 # v* tag (tags synced from upstream, e.g. v0.4.0).
 #
-# Needs repository secrets HARBOR_USERNAME and HARBOR_PASSWORD (a Harbor robot
+# Needs repository secrets HARBOR_ROBOT_USERNAME and HARBOR_ROBOT_TOKEN (a Harbor robot
 # account with push to the inhouse project). Optional repository variable
 # HARBOR_REGISTRY overrides the registry host.
 
@@ -61,8 +61,8 @@ jobs:
               uses: docker/login-action@v3
               with:
                   registry: ${{ env.REGISTRY }}
-                  username: ${{ secrets.HARBOR_USERNAME }}
-                  password: ${{ secrets.HARBOR_PASSWORD }}
+                  username: ${{ secrets.HARBOR_ROBOT_USERNAME }}
+                  password: ${{ secrets.HARBOR_ROBOT_TOKEN }}
 
             - name: Image metadata
               id: meta

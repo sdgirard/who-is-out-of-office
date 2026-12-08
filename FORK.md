@@ -29,5 +29,5 @@ git push origin --tags         # push upstream release tags to build x.y.z image
 Tags: `sha-<short>` on every build, `latest` on `main`, `x.y.z` / `x.y` on a
 `v*` tag. Deploy both images at the same tag.
 
-CI needs repository secrets `HARBOR_USERNAME` / `HARBOR_PASSWORD` (Harbor
+CI needs repository secrets `HARBOR_ROBOT_USERNAME` / `HARBOR_ROBOT_TOKEN` (Harbor
 robot account with push to `inhouse`); variable `HARBOR_REGISTRY` optional.
